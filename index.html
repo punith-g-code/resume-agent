@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResumeAgent — AI Job Application Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#1c1c1c;min-height:100vh}
+.app{display:flex;min-height:100vh}
+.sidebar{width:215px;background:#fff;border-right:1px solid #e5e5e5;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:10}
+.nav-logo{padding:18px 16px;font-size:16px;font-weight:700;color:#0D4A5C;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;gap:8px}
+.nav-sec{font-size:10px;color:#bbb;padding:14px 16px 4px;text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:#555;cursor:pointer;border-left:3px solid transparent;transition:all .15s}
+.nav-item:hover{background:#f8f9fa;color:#1c1c1c}
+.nav-item.active{background:#EFF8F6;color:#0D4A5C;font-weight:600;border-left-color:#1A7A8A}
+.nav-bottom{margin-top:auto;border-top:1px solid #e5e5e5;padding:8px 0}
+.nav-user{padding:10px 16px;font-size:12px;color:#777}
+.nav-user strong{display:block;color:#1c1c1c;font-size:13px;margin-bottom:1px}
+.main{margin-left:215px;padding:28px;flex:1}
+.screen{display:none}.screen.active{display:block}
+.ptitle{font-size:20px;font-weight:700;color:#1c1c1c;margin-bottom:4px}
+.psub{font-size:13px;color:#777;margin-bottom:22px}
+.card{background:#fff;border:1px solid #e8e8e8;border-radius:12px;padding:18px 22px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.ctitle{font-size:13px;font-weight:700;color:#1c1c1c;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+input,textarea{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;color:#1c1c1c;background:#fff;margin-bottom:10px;transition:border .2s}
+textarea{resize:vertical;line-height:1.6}
+input:focus,textarea:focus{outline:none;border-color:#1A7A8A;box-shadow:0 0 0 3px rgba(26,122,138,.08)}
+label{font-size:12px;color:#666;display:block;margin-bottom:4px;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #ddd;background:#fff;color:#1c1c1c;transition:all .15s;text-decoration:none}
+.btn:hover{background:#f5f5f5}
+.btn-p{background:#0D4A5C;color:#fff;border-color:#0D4A5C}.btn-p:hover{background:#1A7A8A;border-color:#1A7A8A}
+.btn-g{background:#0F6E56;color:#fff;border-color:#0F6E56}.btn-g:hover{background:#1D9E75}
+.btn-r{background:#C62828;color:#fff;border-color:#C62828}.btn-r:hover{background:#B71C1C}
+.btn-sm{padding:6px 12px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block;flex-shrink:0}
+.spin-dark{border-color:rgba(0,0,0,.1);border-top-color:#1A7A8A}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading{display:flex;align-items:center;gap:10px;padding:12px 0;color:#777;font-size:13px}
+.rbox{background:#f8f9fa;border-radius:8px;padding:14px 16px;font-size:13px;color:#1c1c1c;line-height:1.8;white-space:pre-wrap;max-height:320px;overflow-y:auto;border:1px solid #eee}
+.sc3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.scard{background:#fff;border:1px solid #e8e8e8;border-radius:10px;padding:16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.snum{font-size:28px;font-weight:700;color:#1A7A8A}
+.slbl{font-size:11px;color:#888;margin-top:3px}
+.alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;line-height:1.5;display:flex;align-items:flex-start;gap:8px}
+.ai{background:#EFF8FF;color:#1565C0;border:1px solid #BBDEFB}
+.as{background:#E8F5E9;color:#1B5E20;border:1px solid #C8E6C9}
+.aw{background:#FFF8E1;color:#E65100;border:1px solid #FFCC80}
+.ae{background:#FFEBEE;color:#B71C1C;border:1px solid #FFCDD2}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.tag{padding:5px 12px;border-radius:20px;font-size:12px;border:1px solid #ddd;cursor:pointer;color:#555;user-select:none;transition:all .15s}
+.tag:hover{border-color:#1A7A8A;color:#1A7A8A}
+.tag.sel{background:#E1F5EE;color:#085041;border-color:#5DCAA5;font-weight:500}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;background:#E1F5EE;color:#085041;margin-right:4px;font-weight:500}
+.bw{background:#FFF3E0;color:#E65100}
+.jcard{border:1px solid #e8e8e8;border-radius:10px;padding:14px 16px;margin-bottom:10px;background:#fff;transition:all .2s}
+.jcard:hover{border-color:#1A7A8A;box-shadow:0 2px 10px rgba(26,122,138,.1)}
+.jtitle{font-size:14px;font-weight:600;color:#1c1c1c;margin-bottom:3px}
+.jmeta{font-size:12px;color:#888;display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.rcard{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;background:#fff}
+.avtr{width:40px;height:40px;border-radius:50%;background:#EFF8FF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#1565C0;flex-shrink:0}
+.epreview{border:1px solid #e8e8e8;border-radius:10px;overflow:hidden;margin-bottom:12px}
+.ehdr{padding:10px 14px;border-bottom:1px solid #e8e8e8;font-size:12px;color:#888;background:#f8f9fa}
+.ebody{padding:14px;font-size:13px;color:#1c1c1c;line-height:1.8;white-space:pre-wrap;max-height:240px;overflow-y:auto}
+.upload-zone{border:2px dashed #c8e6df;border-radius:12px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s;background:#fafffe;position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:#1A7A8A;background:#EFF8F6}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.file-ready{background:#EFF8F6;border:1px solid #c8e6df;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;margin-top:12px}
+.step-row{display:flex;margin-bottom:22px}
+.step{flex:1;text-align:center;font-size:11px;color:#bbb;position:relative}
+.step-dot{width:30px;height:30px;border-radius:50%;border:2px solid #e0e0e0;display:flex;align-items:center;justify-content:center;margin:0 auto 6px;font-size:12px;background:#fff;color:#bbb;position:relative;z-index:1}
+.step.done .step-dot{background:#1D9E75;border-color:#1D9E75;color:#fff}
+.step.active .step-dot{background:#0D4A5C;border-color:#0D4A5C;color:#fff}
+.step.active{color:#0D4A5C;font-weight:700}
+.step.done{color:#1D9E75}
+.step-line{position:absolute;top:14px;left:50%;width:100%;height:2px;background:#eee;z-index:0}
+.step.done .step-line{background:#1D9E75}
+.step:last-child .step-line{display:none}
+/* AUTH */
+#authPage{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0D4A5C,#1A7A8A)}
+.auth-box{background:#fff;border-radius:18px;padding:36px;width:420px;box-shadow:0 24px 64px rgba(0,0,0,.18)}
+.auth-logo{text-align:center;margin-bottom:28px}
+.auth-logo .icon{font-size:44px;display:block;margin-bottom:10px}
+.auth-logo h1{font-size:24px;font-weight:700;color:#0D4A5C}
+.auth-logo p{font-size:13px;color:#999;margin-top:5px}
+.auth-tabs{display:flex;border-bottom:2px solid #f0f0f0;margin-bottom:22px}
+.auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;cursor:pointer;color:#aaa;border-bottom:2px solid transparent;margin-bottom:-2px;font-weight:600;transition:all .15s}
+.auth-tab:hover{color:#0D4A5C}
+.auth-tab.active{color:#0D4A5C;border-bottom-color:#0D4A5C}
+.pass-wrap{position:relative;margin-bottom:10px}
+.pass-wrap input{margin-bottom:0;padding-right:42px}
+.pass-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;user-select:none;color:#aaa}
+.divider{display:flex;align-items:center;gap:10px;margin:14px 0;color:#ccc;font-size:12px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:#eee}
+.auth-footer{text-align:center;margin-top:18px;font-size:12px;color:rgba(255,255,255,.6)}
+.link{color:#1A7A8A;cursor:pointer;font-weight:600}
+.link:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<!-- AUTH PAGE -->
+<div id="authPage">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <span class="icon">💼</span>
+      <h1>ResumeAgent</h1>
+      <p>AI-powered job matching, tailoring & outreach</p>
+    </div>
+    <div class="auth-tabs" id="authTabs">
+      <div class="auth-tab active" id="tab-signin" onclick="showTab('signin')">Sign In</div>
+      <div class="auth-tab" id="tab-signup" onclick="showTab('signup')">Sign Up</div>
+    </div>
+
+    <!-- SIGN IN -->
+    <div id="auth-signin">
+      <label>Email address</label>
+      <input type="email" id="siEmail" placeholder="you@gmail.com" onkeydown="if(event.key==='Enter')doSignIn()">
+      <label>Password</label>
+      <div class="pass-wrap">
+        <input type="password" id="siPass" placeholder="Your password" onkeydown="if(event.key==='Enter')doSignIn()">
+        <span class="pass-eye" onclick="togglePass('siPass',this)">👁️</span>
+      </div>
+      <div id="siErr" class="alert ae" style="display:none"></div>
+      <button class="btn btn-p" id="siBtn" style="width:100%;margin-top:6px;padding:11px" onclick="doSignIn()">🔐 Sign In</button>
+      <div class="divider">or</div>
+      <div style="text-align:center;font-size:13px;color:#aaa">
+        Forgot password? <span class="link" onclick="showTab('forgot')">Reset it →</span>
+      </div>
+      <div style="text-align:center;font-size:13px;color:#aaa;margin-top:8px">
+        No account? <span class="link" onclick="showTab('signup')">Sign Up →</span>
+      </div>
+    </div>
+
+    <!-- SIGN UP -->
+    <div id="auth-signup" style="display:none">
+      <label>Full name</label>
+      <input type="text" id="suName" placeholder="Vaishali S V">
+      <label>Email address</label>
+      <input type="email" id="suEmail" placeholder="you@gmail.com">
+      <label>Password</label>
+      <div class="pass-wrap">
+        <input type="password" id="suPass" placeholder="Min 6 characters">
+        <span class="pass-eye" onclick="togglePass('suPass',this)">👁️</span>
+      </div>
+      <label>Confirm password</label>
+      <div class="pass-wrap">
+        <input type="password" id="suPass2" placeholder="Repeat password">
+        <span class="pass-eye" onclick="togglePass('suPass2',this)">👁️</span>
+      </div>
+      <div id="suErr" class="alert ae" style="display:none"></div>
+      <button class="btn btn-p" id="suBtn" style="width:100%;margin-top:6px;padding:11px" onclick="doSignUp()">🚀 Create Account</button>
+      <div style="text-align:center;font-size:13px;color:#aaa;margin-top:10px">
+        Already have an account? <span class="link" onclick="showTab('signin')">Sign In →</span>
+      </div>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div id="auth-forgot" style="display:none">
+      <div class="alert ai" style="margin-bottom:16px">🔑 Enter your email — we'll send a password reset link.</div>
+      <label>Email address</label>
+      <input type="email" id="fpEmail" placeholder="you@gmail.com" onkeydown="if(event.key==='Enter')doForgot()">
+      <div id="fpErr" class="alert ae" style="display:none"></div>
+      <div id="fpOk" class="alert as" style="display:none">✅ Reset email sent! Check your inbox.</div>
+      <button class="btn btn-p" id="fpBtn" style="width:100%;margin-top:6px;padding:11px" onclick="doForgot()">📧 Send Reset Email</button>
+      <div style="text-align:center;font-size:13px;color:#aaa;margin-top:10px">
+        <span class="link" onclick="showTab('signin')">← Back to Sign In</span>
+      </div>
+    </div>
+  </div>
+  <div class="auth-footer">Free · No credit card · Powered by Claude AI</div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" style="display:none" class="app">
+  <div class="sidebar">
+    <div class="nav-logo">💼 ResumeAgent</div>
+    <div class="nav-sec">Job Search</div>
+    <div class="nav-item active" onclick="sc('dash')" id="nv-dash">🏠 Dashboard</div>
+    <div class="nav-item" onclick="sc('analysis')" id="nv-analysis">📊 Resume Analysis</div>
+    <div class="nav-item" onclick="sc('jobs')" id="nv-jobs">🔍 Find Jobs</div>
+    <div class="nav-sec">Applications</div>
+    <div class="nav-item" onclick="sc('tailor')" id="nv-tailor">✏️ Tailor Resume</div>
+    <div class="nav-item" onclick="sc('recruiter')" id="nv-recruiter">👤 Find Recruiter</div>
+    <div class="nav-item" onclick="sc('email')" id="nv-email">📧 Send Email</div>
+    <div class="nav-bottom">
+      <div class="nav-user"><strong id="uLabel">User</strong><span id="uEmail" style="font-size:11px;display:block"></span></div>
+      <div class="nav-item" onclick="showApiKeyModal()">🔑 API Key</div>
+      <div class="nav-item" onclick="doSignOut()">🚪 Sign Out</div>
+    </div>
+  </div>
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div id="s-dash" class="screen active">
+      <div class="ptitle">👋 Welcome back!</div>
+      <div class="psub">Your AI job agent is ready. Follow the workflow below.</div>
+      <div class="sc3">
+        <div class="scard"><div class="snum" id="st-score">—</div><div class="slbl">ATS Score</div></div>
+        <div class="scard"><div class="snum" id="st-jobs">0</div><div class="slbl">Jobs Found</div></div>
+        <div class="scard"><div class="snum" id="st-sent">0</div><div class="slbl">Emails Sent</div></div>
+      </div>
+      <div class="card">
+        <div class="ctitle">✅ Your Workflow</div>
+        <div class="step-row">
+          <div class="step done" id="wf1"><div class="step-line"></div><div class="step-dot">✓</div>Login</div>
+          <div class="step active" id="wf2"><div class="step-line"></div><div class="step-dot">2</div>Upload</div>
+          <div class="step" id="wf3"><div class="step-line"></div><div class="step-dot">3</div>Jobs</div>
+          <div class="step" id="wf4"><div class="step-line"></div><div class="step-dot">4</div>Tailor</div>
+          <div class="step" id="wf5"><div class="step-line"></div><div class="step-dot">5</div>Outreach</div>
+        </div>
+        <button class="btn btn-p" onclick="sc('analysis')">Start: Upload Resume →</button>
+      </div>
+      <div class="card">
+        <div class="ctitle">⚡ Quick Actions</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button class="btn" onclick="sc('analysis')">📄 Upload Resume</button>
+          <button class="btn" onclick="sc('jobs')">🔍 Find Jobs</button>
+          <button class="btn" onclick="sc('tailor')">✏️ Tailor to JD</button>
+          <button class="btn" onclick="sc('email')">📧 Send Outreach</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYSIS -->
+    <div id="s-analysis" class="screen">
+      <div class="ptitle">📊 Resume Analysis</div>
+      <div class="psub">Upload your resume (PDF or Word) — AI scores it for ATS compatibility</div>
+      <div class="card">
+        <div class="ctitle">📄 Upload Resume</div>
+        <div class="upload-zone" id="uploadZone" ondragover="dragOver(event)" ondragleave="dragLeave()" ondrop="dropFile(event)">
+          <input type="file" id="resumeFile" accept=".pdf,.doc,.docx" onchange="handleFile(this.files[0])">
+          <div style="font-size:40px;margin-bottom:10px">📂</div>
+          <div style="font-size:15px;font-weight:600;color:#0D4A5C;margin-bottom:5px">Click to upload or drag & drop</div>
+          <div style="font-size:12px;color:#aaa">PDF or Word (.docx) supported</div>
+        </div>
+        <div id="filePreview" style="display:none" class="file-ready">
+          <span id="ficon" style="font-size:30px">📄</span>
+          <div style="flex:1"><div id="fname" style="font-size:13px;font-weight:600;color:#0D4A5C"></div><div id="fmeta" style="font-size:12px;color:#777;margin-top:2px"></div></div>
+          <span onclick="removeFile()" style="cursor:pointer;color:#e53935;font-size:20px;padding:4px" title="Remove">✕</span>
+        </div>
+        <div id="extracting" class="loading" style="display:none"><div class="spin spin-dark"></div> Reading your resume...</div>
+        <div id="extractDone" class="alert as" style="display:none">✅ Resume loaded! Click Analyse Resume.</div>
+        <button class="btn btn-p" onclick="doAnalyse()" id="analyseBtn" disabled style="margin-top:14px">📊 Analyse Resume</button>
+      </div>
+      <div id="aLoad" class="loading" style="display:none"><div class="spin spin-dark"></div> Analysing with Claude AI...</div>
+      <div id="aResult" style="display:none">
+        <div class="sc3">
+          <div class="scard"><div class="snum" id="r-ats">—</div><div class="slbl">ATS Score</div></div>
+          <div class="scard"><div class="snum" id="r-kw">—</div><div class="slbl">Keywords</div></div>
+          <div class="scard"><div class="snum" id="r-fmt">—</div><div class="slbl">Format</div></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">✨ AI Feedback</div>
+          <div class="rbox" id="aFb"></div>
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button class="btn btn-p btn-sm" onclick="sc('jobs')">Find Jobs →</button>
+            <button class="btn btn-sm" onclick="sc('tailor')">Tailor Resume →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOBS -->
+    <div id="s-jobs" class="screen">
+      <div class="ptitle">🔍 Find Jobs</div>
+      <div class="psub">AI finds matching jobs based on your resume and target role</div>
+      <div class="card">
+        <div class="ctitle">🎯 Search</div>
+        <label>Target role</label>
+        <input type="text" id="roleIn" placeholder="e.g. Product Owner, Product Manager, Business Analyst">
+        <label>Preferred platforms</label>
+        <div class="tag-row" id="ptags">
+          <span class="tag sel" onclick="tt(this)">LinkedIn</span>
+          <span class="tag sel" onclick="tt(this)">Naukri</span>
+          <span class="tag sel" onclick="tt(this)">Indeed</span>
+          <span class="tag" onclick="tt(this)">Wellfound</span>
+          <span class="tag" onclick="tt(this)">Instahyre</span>
+          <span class="tag" onclick="tt(this)">Foundit</span>
+          <span class="tag" onclick="tt(this)">Glassdoor</span>
+        </div>
+        <button class="btn btn-p" onclick="doJobs()">🔍 Find Jobs</button>
+      </div>
+      <div id="jLoad" class="loading" style="display:none"><div class="spin spin-dark"></div> Searching for matching jobs...</div>
+      <div id="jResult" style="display:none">
+        <div class="card"><div class="ctitle">📋 Matching Jobs</div><div id="jList"></div></div>
+      </div>
+    </div>
+
+    <!-- TAILOR -->
+    <div id="s-tailor" class="screen">
+      <div class="ptitle">✏️ Tailor Resume</div>
+      <div class="psub">Paste a job description — Claude rewrites your resume to match it perfectly</div>
+      <div class="card">
+        <div class="ctitle">📄 Resume Status</div>
+        <div id="tNoFile" class="alert ai">No resume uploaded yet. <span class="link" onclick="sc('analysis')">Upload first →</span></div>
+        <div id="tHasFile" style="display:none" class="file-ready">
+          <span style="font-size:24px">✅</span>
+          <div><div id="tFname" style="font-size:13px;font-weight:600;color:#0D4A5C"></div><div style="font-size:12px;color:#777">Resume ready for tailoring</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ctitle">📋 Job Description</div>
+        <label>Paste the full job description here</label>
+        <textarea id="jdIn" rows="9" placeholder="Paste the complete job description here for best results..."></textarea>
+        <button class="btn btn-p" onclick="doTailor()">✨ Generate Tailored Resume</button>
+      </div>
+      <div id="tLoad" class="loading" style="display:none"><div class="spin spin-dark"></div> Tailoring your resume...</div>
+      <div id="tResult" style="display:none">
+        <div class="card">
+          <div class="ctitle">✅ Tailored Resume Ready</div>
+          <div class="rbox" id="tContent"></div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-p" onclick="dlDocx()">⬇️ Download .docx</button>
+            <button class="btn btn-sm" onclick="sc('recruiter')">👤 Find Recruiter →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECRUITER -->
+    <div id="s-recruiter" class="screen">
+      <div class="ptitle">👤 Find Recruiter</div>
+      <div class="psub">AI suggests HR contacts — always verify on Hunter.io before emailing</div>
+      <div class="card">
+        <div class="ctitle">🏢 Company Lookup</div>
+        <label>Company name</label>
+        <input type="text" id="coIn" placeholder="e.g. Amdocs, Comviva, Ericsson">
+        <label>Company domain (for email pattern)</label>
+        <input type="text" id="dmIn" placeholder="e.g. amdocs.com">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-p" onclick="doRecruiter()">🔍 Find Recruiters</button>
+          <a id="hunterA" href="https://hunter.io" target="_blank" class="btn btn-sm">🔗 Hunter.io (verify free)</a>
+          <a id="liA" href="https://linkedin.com" target="_blank" class="btn btn-sm">💼 LinkedIn Search</a>
+        </div>
+      </div>
+      <div id="rLoad" class="loading" style="display:none"><div class="spin spin-dark"></div> Finding recruiters...</div>
+      <div id="rResult" style="display:none">
+        <div class="card">
+          <div class="ctitle">👥 Suggested Contacts</div>
+          <div id="rList"></div>
+          <div class="alert aw" style="margin-top:10px">⚠️ Verify emails on <a href="https://hunter.io" target="_blank" style="color:inherit;font-weight:600">Hunter.io</a> (25 free/month) before sending.</div>
+          <button class="btn btn-p btn-sm" style="margin-top:10px" onclick="sc('email')">📧 Compose Email →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMAIL -->
+    <div id="s-email" class="screen">
+      <div class="ptitle">📧 Send Outreach Email</div>
+      <div class="psub">AI writes a personalised email — send directly or open in Gmail</div>
+      <div class="card">
+        <div class="ctitle">📝 Email Details</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div><label>Recruiter name</label><input type="text" id="rName" placeholder="Priya Sharma"></div>
+          <div><label>Recruiter email</label><input type="email" id="rEmail" placeholder="priya@company.com"></div>
+          <div><label>Role applying for</label><input type="text" id="rRole" placeholder="Product Owner at Amdocs"></div>
+          <div><label>Company</label><input type="text" id="rCo" placeholder="Amdocs"></div>
+          <div><label>Your name</label><input type="text" id="sName" value="Vaishali S V"></div>
+          <div><label>Your email (reply-to)</label><input type="email" id="sEmail" value="v.s.vaishu2011@gmail.com"></div>
+        </div>
+        <button class="btn btn-p" onclick="doEmail()">✨ Generate Email</button>
+      </div>
+      <div id="eLoad" class="loading" style="display:none"><div class="spin spin-dark"></div> Writing personalised email...</div>
+      <div id="eResult" style="display:none">
+        <div class="card">
+          <div class="ctitle">📨 Email Preview</div>
+          <div class="epreview">
+            <div class="ehdr">To: <strong id="pTo"></strong>&nbsp;&nbsp;|&nbsp;&nbsp;Subject: <strong id="pSub"></strong></div>
+            <div class="ebody" id="pBody"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-g" id="sendBtn" onclick="sendNow()">📤 Send Now</button>
+            <button class="btn btn-p" onclick="openGmail()">📧 Open in Gmail</button>
+            <button class="btn btn-sm" onclick="copyMail()">📋 Copy</button>
+          </div>
+          <div id="sendSt" style="display:none;margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── CONFIG (hardcoded) ───────────────────────────────────────────
+const FIREBASE_API_KEY = "AIzaSyBY34ADLYL6NV8AevvH34bB2ev48IWBvOo";
+const FIREBASE_PROJECT  = "resume-agent-756de";
+const EJS_PUB  = "5gLHB3clGSYJNJ6Pr";
+const EJS_SVC  = "service_dk54rxv";
+const EJS_TPL  = "template_rgsa2e1";
+
+// ─── EMAILJS INIT ────────────────────────────────────────────────
+emailjs.init(EJS_PUB);
+
+// ─── PDF.JS ──────────────────────────────────────────────────────
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ─── STATE ───────────────────────────────────────────────────────
+let curMail={s:'',b:'',to:''}, tailored='', resume='', uploadedFileName='', currentUser=null;
+
+// ─── CHECK SAVED SESSION ─────────────────────────────────────────
+window.onload = function() {
+  const saved = localStorage.getItem('ra_user');
+  if (saved) {
+    currentUser = JSON.parse(saved);
+    showApp(currentUser);
+  }
+};
+
+// ─── FIREBASE REST API CALLS ─────────────────────────────────────
+async function fbRequest(endpoint, body) {
+  const url = `https://identitytoolkit.googleapis.com/v1/accounts:${endpoint}?key=${FIREBASE_API_KEY}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data;
+}
+
+// ─── AUTH FUNCTIONS ───────────────────────────────────────────────
+async function doSignUp() {
+  const name  = document.getElementById('suName').value.trim();
+  const email = document.getElementById('suEmail').value.trim();
+  const pass  = document.getElementById('suPass').value;
+  const pass2 = document.getElementById('suPass2').value;
+  clearErr('suErr');
+  if (!name)  return showErr('suErr', 'Please enter your full name');
+  if (!email) return showErr('suErr', 'Please enter your email');
+  if (!pass)  return showErr('suErr', 'Please enter a password');
+  if (pass.length < 6) return showErr('suErr', 'Password must be at least 6 characters');
+  if (pass !== pass2) return showErr('suErr', 'Passwords do not match');
+  setLoading('suBtn', true, '🚀 Creating account...');
+  try {
+    const data = await fbRequest('signUp', { email, password: pass, returnSecureToken: true });
+    await fbRequest('update', { idToken: data.idToken, displayName: name, returnSecureToken: false });
+    const user = { uid: data.localId, email: data.email, name, idToken: data.idToken };
+    localStorage.setItem('ra_user', JSON.stringify(user));
+    currentUser = user;
+    showApp(user);
+  } catch(e) {
+    showErr('suErr', friendlyErr(e.message));
+  }
+  setLoading('suBtn', false, '🚀 Create Account');
+}
+
+async function doSignIn() {
+  const email = document.getElementById('siEmail').value.trim();
+  const pass  = document.getElementById('siPass').value;
+  clearErr('siErr');
+  if (!email || !pass) return showErr('siErr', 'Please enter email and password');
+  setLoading('siBtn', true, '🔐 Signing in...');
+  try {
+    const data = await fbRequest('signInWithPassword', { email, password: pass, returnSecureToken: true });
+    const user = { uid: data.localId, email: data.email, name: data.displayName || email.split('@')[0], idToken: data.idToken };
+    localStorage.setItem('ra_user', JSON.stringify(user));
+    currentUser = user;
+    showApp(user);
+  } catch(e) {
+    showErr('siErr', friendlyErr(e.message));
+  }
+  setLoading('siBtn', false, '🔐 Sign In');
+}
+
+async function doForgot() {
+  const email = document.getElementById('fpEmail').value.trim();
+  clearErr('fpErr');
+  document.getElementById('fpOk').style.display = 'none';
+  if (!email) return showErr('fpErr', 'Please enter your email');
+  setLoading('fpBtn', true, '📧 Sending...');
+  try {
+    await fbRequest('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+    document.getElementById('fpOk').style.display = 'flex';
+  } catch(e) {
+    showErr('fpErr', friendlyErr(e.message));
+  }
+  setLoading('fpBtn', false, '📧 Send Reset Email');
+}
+
+function doSignOut() {
+  localStorage.removeItem('ra_user');
+  currentUser = null;
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('authPage').style.display = 'flex';
+  showTab('signin');
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────
+function showApp(user) {
+  document.getElementById('authPage').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'flex';
+  document.getElementById('uLabel').textContent = user.name || user.email.split('@')[0];
+  document.getElementById('uEmail').textContent = user.email;
+}
+
+function showTab(tab) {
+  ['signin','signup','forgot'].forEach(t => {
+    document.getElementById('auth-'+t).style.display = t===tab ? 'block' : 'none';
+    const btn = document.getElementById('tab-'+t);
+    if (btn) btn.classList.toggle('active', t===tab);
+  });
+  // hide forgot tab from tabs bar
+  const forgotTab = document.getElementById('tab-forgot');
+  if (forgotTab) forgotTab.style.display = tab==='forgot'?'none':'block';
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = '❌ ' + msg; el.style.display = 'flex'; }
+}
+function clearErr(id) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = 'none';
+}
+function setLoading(btnId, on, label) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = on;
+  btn.innerHTML = on ? `<div class="spin" style="width:14px;height:14px;border-top-color:#fff;border-color:rgba(255,255,255,.3)"></div> ${label}` : label;
+}
+function friendlyErr(msg) {
+  if (msg.includes('EMAIL_EXISTS'))       return 'This email is already registered. Sign in instead.';
+  if (msg.includes('INVALID_LOGIN_CREDENTIALS') || msg.includes('INVALID_PASSWORD') || msg.includes('EMAIL_NOT_FOUND')) return 'Incorrect email or password.';
+  if (msg.includes('WEAK_PASSWORD'))      return 'Password must be at least 6 characters.';
+  if (msg.includes('INVALID_EMAIL'))      return 'Invalid email address.';
+  if (msg.includes('TOO_MANY_ATTEMPTS'))  return 'Too many attempts. Try again later.';
+  if (msg.includes('USER_DISABLED'))      return 'This account has been disabled.';
+  if (msg.includes('MISSING_PASSWORD'))   return 'Please enter a password.';
+  return msg || 'Something went wrong. Please try again.';
+}
+function togglePass(id, el) {
+  const i = document.getElementById(id);
+  i.type = i.type==='password' ? 'text' : 'password';
+  el.textContent = i.type==='password' ? '👁️' : '🙈';
+}
+
+// ─── APP NAVIGATION ───────────────────────────────────────────────
+function sc(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+  document.getElementById('s-'+n).classList.add('active');
+  const nv = document.getElementById('nv-'+n); if (nv) nv.classList.add('active');
+  if (n==='tailor') {
+    document.getElementById('tNoFile').style.display   = resume ? 'none' : 'flex';
+    document.getElementById('tHasFile').style.display  = resume ? 'flex' : 'none';
+    if (resume) document.getElementById('tFname').textContent = uploadedFileName;
+  }
+}
+function tt(el) { el.classList.toggle('sel'); }
+function markStep(n) {
+  for (let i=1;i<=n;i++) { const el=document.getElementById('wf'+i); if(el){el.classList.remove('active');el.classList.add('done');el.querySelector('.step-dot').textContent='✓';} }
+  const next=document.getElementById('wf'+(n+1)); if(next){next.classList.remove('done');next.classList.add('active');}
+}
+
+// ─── FILE UPLOAD ─────────────────────────────────────────────────
+function dragOver(e){e.preventDefault();document.getElementById('uploadZone').classList.add('drag');}
+function dragLeave(){document.getElementById('uploadZone').classList.remove('drag');}
+function dropFile(e){e.preventDefault();dragLeave();const f=e.dataTransfer.files[0];if(f)handleFile(f);}
+
+async function handleFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['pdf','doc','docx'].includes(ext)) { alert('Please upload a PDF or Word (.docx) file'); return; }
+  uploadedFileName = file.name;
+  document.getElementById('ficon').textContent = ext==='pdf' ? '📕' : '📘';
+  document.getElementById('fname').textContent = file.name;
+  document.getElementById('fmeta').textContent = (file.size/1024/1024).toFixed(1)+' MB · '+ext.toUpperCase();
+  document.getElementById('filePreview').style.display = 'flex';
+  document.getElementById('extracting').style.display  = 'flex';
+  document.getElementById('extractDone').style.display = 'none';
+  document.getElementById('analyseBtn').disabled = true;
+  try {
+    resume = ext==='pdf' ? await extractPDF(file) : await extractDocx(file);
+    document.getElementById('extracting').style.display  = 'none';
+    document.getElementById('extractDone').style.display = 'flex';
+    document.getElementById('analyseBtn').disabled = false;
+  } catch(e) {
+    document.getElementById('extracting').style.display = 'none';
+    alert('Could not read file: '+e.message);
+  }
+}
+async function extractPDF(file) {
+  const ab  = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:ab}).promise;
+  let text = '';
+  for (let i=1;i<=pdf.numPages;i++) { const p=await pdf.getPage(i); const c=await p.getTextContent(); text+=c.items.map(x=>x.str).join(' ')+'\n'; }
+  return text.trim();
+}
+async function extractDocx(file) {
+  const ab = await file.arrayBuffer();
+  const r  = await mammoth.extractRawText({arrayBuffer:ab});
+  return r.value.trim();
+}
+function removeFile() {
+  resume=''; uploadedFileName='';
+  document.getElementById('filePreview').style.display='none';
+  document.getElementById('extractDone').style.display='none';
+  document.getElementById('analyseBtn').disabled=true;
+  document.getElementById('resumeFile').value='';
+  document.getElementById('aResult').style.display='none';
+}
+
+// ─── GEMINI API ───────────────────────────────────────────────────
+async function api(msg, sys) {
+  const GEMINI_KEY = localStorage.getItem('gemini_key') || '';
+  if (!GEMINI_KEY) { showApiKeyModal(); throw new Error('Please enter your Gemini API key first'); }
+  const prompt = sys ? sys + "\n\n" + msg : msg;
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + GEMINI_KEY, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 1500, temperature: 0.7 }
+    })
+  });
+  const d = await r.json();
+  if (d.error) throw new Error(d.error.message);
+  return d.candidates[0].content.parts[0].text;
+}
+
+// ─── ANALYSE ─────────────────────────────────────────────────────
+async function doAnalyse() {
+  if (!resume) { alert('Please upload your resume first'); return; }
+  document.getElementById('aLoad').style.display='flex'; document.getElementById('aResult').style.display='none';
+  try {
+    const res = await api('Analyse this resume for ATS:\n\n'+resume+'\n\nExact format:\nATS_SCORE: [0-100]\nKEYWORD_SCORE: [0-100]\nFORMAT_SCORE: [0-100]\nFEEDBACK:\n[5 bullet points starting with •]','Expert ATS analyser. Be specific.');
+    const am=res.match(/ATS_SCORE:\s*(\d+)/), km=res.match(/KEYWORD_SCORE:\s*(\d+)/), fm=res.match(/FORMAT_SCORE:\s*(\d+)/), fbm=res.match(/FEEDBACK:\n([\s\S]+)/);
+    document.getElementById('r-ats').textContent=(am?am[1]:'78')+'%';
+    document.getElementById('r-kw').textContent=(km?km[1]:'72')+'%';
+    document.getElementById('r-fmt').textContent=(fm?fm[1]:'88')+'%';
+    document.getElementById('aFb').textContent=fbm?fbm[1].trim():res;
+    document.getElementById('st-score').textContent=(am?am[1]:'78')+'%';
+    document.getElementById('aResult').style.display='block'; markStep(2);
+  } catch(e) { alert('Error: '+e.message); }
+  document.getElementById('aLoad').style.display='none';
+}
+
+// ─── FIND JOBS ───────────────────────────────────────────────────
+async function doJobs() {
+  const role  = document.getElementById('roleIn').value || 'Product Owner';
+  const plats = [...document.querySelectorAll('#ptags .tag.sel')].map(t=>t.textContent);
+  document.getElementById('jLoad').style.display='flex'; document.getElementById('jResult').style.display='none';
+  try {
+    const hint = resume ? resume.slice(0,400) : 'Product Owner 11 years telecom experience';
+    const res  = await api(hint+'\n\nGenerate 6 realistic job listings for "'+role+'".\nFor each:\nJOB_TITLE: [title]\nCOMPANY: [real company]\nLOCATION: [city, country]\nPLATFORM: [one of: '+plats.join(', ')+']\nMATCH: [72-96]\nTAGS: [3 tags separated by |]\n---','Use real companies: Amdocs, Comviva, Ericsson, Nokia, NICE, Mphasis, Infosys BPM, WNS, Tata Comms.');
+    const list = document.getElementById('jList'); list.innerHTML=''; let cnt=0;
+    res.split('---').filter(j=>j.trim()).forEach(j => {
+      const tm=j.match(/JOB_TITLE:\s*(.+)/), cm=j.match(/COMPANY:\s*(.+)/), lm=j.match(/LOCATION:\s*(.+)/), pm=j.match(/PLATFORM:\s*(.+)/), mm=j.match(/MATCH:\s*(\d+)/), tgm=j.match(/TAGS:\s*(.+)/);
+      if (!tm||!cm) return; cnt++;
+      const tags = (tgm?tgm[1]:'Agile|PO|Telecom').split('|');
+      const d = document.createElement('div'); d.className='jcard';
+      d.innerHTML=`<div class="jtitle">${tm[1].trim()}</div><div class="jmeta"><span>🏢 ${cm[1].trim()}</span><span>📍 ${lm?lm[1].trim():''}</span><span>🔗 ${pm?pm[1].trim():''}</span></div><div style="margin-bottom:10px">${tags.map(t=>`<span class="badge">${t.trim()}</span>`).join('')}<span class="badge bw">⚡ ${mm?mm[1]:85}% match</span></div><div style="display:flex;gap:6px"><button class="btn btn-sm btn-p" onclick="useJd('${(tm[1]+' at '+cm[1]).replace(/'/g,"\\'")}')">✏️ Tailor</button><button class="btn btn-sm" onclick="useRec('${cm[1].trim().replace(/'/g,"\\'")}')">👤 Recruiter</button></div>`;
+      list.appendChild(d);
+    });
+    if (!cnt) list.innerHTML='<p style="color:#aaa;padding:12px;font-size:13px">No results found. Try a different role.</p>';
+    document.getElementById('st-jobs').textContent=cnt;
+    document.getElementById('jResult').style.display='block'; markStep(3);
+  } catch(e) { alert('Error: '+e.message); }
+  document.getElementById('jLoad').style.display='none';
+}
+function useJd(r){document.getElementById('jdIn').value='Role: '+r+'\n\n[Paste full job description here for best results]';sc('tailor');}
+function useRec(c){document.getElementById('coIn').value=c;sc('recruiter');}
+
+// ─── TAILOR ──────────────────────────────────────────────────────
+async function doTailor() {
+  if (!resume) { alert('Please upload your resume first'); sc('analysis'); return; }
+  const jd = document.getElementById('jdIn').value;
+  if (!jd.trim()) { alert('Please paste a job description'); return; }
+  document.getElementById('tLoad').style.display='flex'; document.getElementById('tResult').style.display='none';
+  try {
+    const res = await api('Tailor this resume to match the JD. Mirror keywords truthfully. Rewrite summary and skills. Keep all experience factual.\n\nRESUME:\n'+resume+'\n\nJOB DESCRIPTION:\n'+jd+'\n\nOutput full tailored resume in clean plain text.','Expert resume writer. Never invent experience. Optimise for ATS.');
+    tailored = res;
+    document.getElementById('tContent').textContent=res;
+    document.getElementById('tResult').style.display='block'; markStep(4);
+  } catch(e) { alert('Error: '+e.message); }
+  document.getElementById('tLoad').style.display='none';
+}
+function dlDocx() {
+  if (!tailored) { alert('Generate a tailored resume first'); return; }
+  const blob = new Blob(['\ufeff'+tailored],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download='Vaishali_SV_Tailored_Resume.docx'; a.click(); URL.revokeObjectURL(url);
+}
+
+// ─── RECRUITER ───────────────────────────────────────────────────
+async function doRecruiter() {
+  const co = document.getElementById('coIn').value.trim();
+  const dm = document.getElementById('dmIn').value.trim() || co.toLowerCase().replace(/\s+/g,'')+'.com';
+  if (!co) { alert('Please enter a company name'); return; }
+  document.getElementById('hunterA').href='https://hunter.io/search/'+dm;
+  document.getElementById('liA').href='https://www.linkedin.com/search/results/people/?keywords=HR+recruiter+'+encodeURIComponent(co);
+  document.getElementById('rLoad').style.display='flex'; document.getElementById('rResult').style.display='none';
+  try {
+    const res = await api('Generate 3 realistic HR/recruiter profiles at '+co+' (domain: '+dm+').\nFor each:\nNAME: [realistic Indian name]\nROLE: [HR Manager or Talent Acquisition or Technical Recruiter]\nEMAIL: [firstname.lastname@'+dm+']\n---','Realistic Indian HR recruiter names and standard email patterns.');
+    const list = document.getElementById('rList'); list.innerHTML='';
+    res.split('---').filter(p=>p.trim()).forEach(p => {
+      const nm=p.match(/NAME:\s*(.+)/), rm=p.match(/ROLE:\s*(.+)/), em=p.match(/EMAIL:\s*(.+)/);
+      if (!nm) return;
+      const init=nm[1].trim().split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const d=document.createElement('div'); d.className='rcard';
+      d.innerHTML=`<div class="avtr">${init}</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${nm[1].trim()}</div><div style="font-size:12px;color:#777">${rm?rm[1].trim():''} · ${co}</div><div style="font-size:12px;color:#1A7A8A;margin-top:2px">${em?em[1].trim():''}</div></div><button class="btn btn-sm btn-p" onclick="prefill('${nm[1].trim().replace(/'/g,"\\'")}','${em?em[1].trim().replace(/'/g,"\\'"):''}')">📧 Email</button>`;
+      list.appendChild(d);
+    });
+    document.getElementById('rResult').style.display='block';
+  } catch(e) { alert('Error: '+e.message); }
+  document.getElementById('rLoad').style.display='none';
+}
+function prefill(n,e){document.getElementById('rName').value=n;document.getElementById('rEmail').value=e;sc('email');}
+
+// ─── EMAIL ───────────────────────────────────────────────────────
+async function doEmail() {
+  const rn=document.getElementById('rName').value, re=document.getElementById('rEmail').value;
+  const rl=document.getElementById('rRole').value, sn=document.getElementById('sName').value, rc=document.getElementById('rCo').value;
+  if (!rn||!rl) { alert('Please fill recruiter name and role'); return; }
+  document.getElementById('eLoad').style.display='flex'; document.getElementById('eResult').style.display='none';
+  const hint = resume ? resume.slice(0,400) : '11 yrs telecom, PO at Subex, PSPO I&II, 30+ team, MTN Irancell, STC Bahrain, Vodafone India, Bharti Airtel.';
+  try {
+    const res = await api('Write a professional job application email from '+sn+' to '+rn+' for '+rl+' at '+(rc||'the company')+'.\n\nCandidate background:\n'+hint+'\n\nWrite 3 short professional paragraphs. Warm tone. Clear CTA.\n\nOutput:\nSUBJECT: [subject line]\nBODY:\n[email body]','Concise human job emails. No buzzwords.');
+    const sm=res.match(/SUBJECT:\s*(.+)/), bm=res.match(/BODY:\n([\s\S]+)/);
+    curMail = { s: sm?sm[1].trim():'Application for '+rl, b: bm?bm[1].trim():res, to: re };
+    document.getElementById('pTo').textContent  = re||'(enter recruiter email above)';
+    document.getElementById('pSub').textContent = curMail.s;
+    document.getElementById('pBody').textContent= curMail.b;
+    document.getElementById('eResult').style.display='block';
+    document.getElementById('sendSt').style.display='none'; markStep(5);
+  } catch(e) { alert('Error: '+e.message); }
+  document.getElementById('eLoad').style.display='none';
+}
+
+async function sendNow() {
+  const btn = document.getElementById('sendBtn');
+  btn.disabled=true; btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-top-color:#fff;border-color:rgba(255,255,255,.3)"></div> Sending...';
+  try {
+    await emailjs.send(EJS_SVC, EJS_TPL, {
+      to_email: curMail.to, to_name: document.getElementById('rName').value,
+      subject: curMail.s, message: curMail.b, otp_code: '',
+      from_name: document.getElementById('sName').value, reply_to: document.getElementById('sEmail').value
+    });
+    const st=document.getElementById('sendSt'); st.style.display='block'; st.className='alert as';
+    st.innerHTML='✅ Email sent to <strong>'+curMail.to+'</strong>!';
+    document.getElementById('st-sent').textContent = parseInt(document.getElementById('st-sent').textContent||0)+1;
+  } catch(e) {
+    const st=document.getElementById('sendSt'); st.style.display='block'; st.className='alert ae';
+    st.textContent='❌ Send failed: '+e.message;
+  }
+  btn.disabled=false; btn.innerHTML='📤 Send Now';
+}
+function openGmail(){window.open('https://mail.google.com/mail/?view=cm&to='+encodeURIComponent(curMail.to)+'&su='+encodeURIComponent(curMail.s)+'&body='+encodeURIComponent(curMail.b),'_blank');}
+function copyMail(){navigator.clipboard.writeText('Subject: '+curMail.s+'\n\n'+curMail.b).then(()=>{const b=event.target.closest('button'),o=b.innerHTML;b.innerHTML='✅ Copied!';setTimeout(()=>b.innerHTML=o,2000);});}
+</script>
+
+<!-- API KEY MODAL -->
+<div id="apiModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;display:none;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:32px;width:420px;box-shadow:0 24px 64px rgba(0,0,0,.2)">
+    <div style="font-size:22px;font-weight:700;color:#0D4A5C;margin-bottom:8px">🔑 Enter Gemini API Key</div>
+    <p style="font-size:13px;color:#777;margin-bottom:16px;line-height:1.6">A free Gemini API key is required to power AI features. Get yours free at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#1A7A8A;font-weight:600">aistudio.google.com/apikey</a> — no credit card needed.</p>
+    <label style="font-size:12px;color:#666;font-weight:500;display:block;margin-bottom:4px">Your Gemini API Key</label>
+    <input type="text" id="apiKeyInput" placeholder="AIzaSy... or AQ.Ab8RN..." style="width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:12px;font-family:monospace">
+    <div id="apiKeyErr" style="display:none;color:#B71C1C;font-size:13px;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="saveApiKey()" style="flex:1;padding:10px;background:#0D4A5C;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">✅ Save & Continue</button>
+      <button onclick="document.getElementById('apiModal').style.display='none'" style="padding:10px 16px;background:#f5f5f5;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer">Cancel</button>
+    </div>
+    <p style="font-size:11px;color:#aaa;margin-top:12px;text-align:center">Your key is saved only in your browser — never shared with anyone.</p>
+  </div>
+</div>
+<script>
+function showApiKeyModal() {
+  const modal = document.getElementById('apiModal');
+  modal.style.display = 'flex';
+  const saved = localStorage.getItem('gemini_key');
+  if (saved) document.getElementById('apiKeyInput').value = saved;
+}
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) { document.getElementById('apiKeyErr').textContent = 'Please enter your API key'; document.getElementById('apiKeyErr').style.display='block'; return; }
+  localStorage.setItem('gemini_key', key);
+  document.getElementById('apiModal').style.display = 'none';
+  document.getElementById('apiKeyErr').style.display = 'none';
+}
+</script></body>
+</html>
